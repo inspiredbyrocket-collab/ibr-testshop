@@ -377,6 +377,11 @@ $ibr_merges = array(
 		'attr'  => 'Stärke',
 		'parts' => array( 'hundeleine-retriever-8-mm' => '8 mm', 'hundeleine-retriever-10-mm' => '10 mm' ),
 	),
+	'erweiterung-bella'    => array(
+		'title' => 'Erweiterung für BELLA',
+		'attr'  => 'Stärke',
+		'parts' => array( 'hundeleine-bella-8-mm-kopie' => '8 mm', 'erweiterung-fur-bella-8-mm-kopie' => '10 mm' ),
+	),
 	'hundeleine-schleppi'  => array(
 		'title' => 'Hundeleine SCHLEPPI',
 		'attr'  => 'Stärke',
@@ -605,7 +610,18 @@ if ( post_type_exists( 'ibr_farbe' ) && ! term_exists( 'paracord-beispiel', 'ibr
 		'hundeleine-bella'     => array( 'standard' => 150, 'steps' => '175, 200' ),
 		'hundeleine-retriever' => array( 'standard' => 230, 'steps' => '255, 280' ),
 		'hundeleine-schleppi'  => array(), // Länge (5, 8, 10 m) ist schon eine eigene Auswahl.
+		'erweiterung-bella'    => array(), // feste Länge 1,00 m
 	);
+	// BELLA: Hinweis auf die passende Erweiterung (WooCommerce „Zusatzverkäufe“).
+	$ibr_bella = ibr_import_product_id( 'hundeleine-bella' );
+	$ibr_ext   = ibr_import_product_id( 'erweiterung-bella' );
+	if ( $ibr_bella && $ibr_ext ) {
+		$ibr_p = wc_get_product( $ibr_bella );
+		$ibr_p->set_upsell_ids( array( $ibr_ext ) );
+		$ibr_p->update_meta_data( '_ibr_addon_text', 'Verlängere deine BELLA mit der Erweiterung auf 2,50 m – einfach einhaken.' );
+		$ibr_p->save();
+	}
+
 	foreach ( $ibr_leashes as $ibr_handle => $ibr_len ) {
 		$ibr_id = ibr_import_product_id( $ibr_handle );
 		if ( ! $ibr_id ) {
