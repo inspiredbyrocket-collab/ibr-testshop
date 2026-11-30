@@ -636,6 +636,8 @@ if ( post_type_exists( 'ibr_farbe' ) && ! term_exists( 'paracord-beispiel', 'ibr
 			}
 		}
 		ibr_fw_refresh_variation_flag( $ibr_id );
+		// SCHLEPPI: Wicklung gibt es nur mit Taklung.
+		update_post_meta( $ibr_id, '_ibr_fw_slot_if', 'hundeleine-schleppi' === $ibr_handle ? '2: Taklung (statt Knoten am Ende) = Ja' : '' );
 
 		// Kurze Texte auf den Stärke-Karten (Platzhalter, im Produkt unter „Auswahl-Texte“ änderbar).
 		update_post_meta( $ibr_id, '_ibr_opt_desc', "8 mm: leicht & fein, für kleine Hunde\n10 mm: kräftig & griffig, für große Hunde" );
