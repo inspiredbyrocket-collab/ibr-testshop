@@ -360,11 +360,27 @@ fclose( $ibr_fh );
  * Modelle, die in Shopify als getrennte Produkte je Seilstärke angelegt sind, zu einem Produkt
  * mit der Auswahl „Stärke“ zusammenführen. Preise, Bestände und Fotos bleiben je Stärke erhalten.
  */
+// 8 mm steht immer zuerst: Die Auswahl startet mit dem günstigeren Preis.
 $ibr_merges = array(
-	'hundeleine-lotte' => array(
+	'hundeleine-lotte'     => array(
 		'title' => 'Hundeleine LOTTE',
 		'attr'  => 'Stärke',
-		'parts' => array( 'hundeleine-lotte' => '10 mm', 'hundeleine-lotte-8-mm' => '8 mm' ),
+		'parts' => array( 'hundeleine-lotte-8-mm' => '8 mm', 'hundeleine-lotte' => '10 mm' ),
+	),
+	'hundeleine-bella'     => array(
+		'title' => 'Hundeleine BELLA',
+		'attr'  => 'Stärke',
+		'parts' => array( 'hundeleine-bella-8-mm' => '8 mm', 'hundeleine-bella' => '10 mm' ),
+	),
+	'hundeleine-retriever' => array(
+		'title' => 'Hundeleine RETRIEVER',
+		'attr'  => 'Stärke',
+		'parts' => array( 'hundeleine-retriever-8-mm' => '8 mm', 'hundeleine-retriever-10-mm' => '10 mm' ),
+	),
+	'hundeleine-schleppi'  => array(
+		'title' => 'Hundeleine SCHLEPPI',
+		'attr'  => 'Stärke',
+		'parts' => array( 'hundeleine-schleppi-8-mm' => '8 mm', 'hundeleine-schleppi-10-mm' => '10 mm' ),
 	),
 );
 foreach ( $ibr_merges as $ibr_target => $ibr_merge ) {
@@ -373,6 +389,9 @@ foreach ( $ibr_merges as $ibr_target => $ibr_merge ) {
 	foreach ( $ibr_merge['parts'] as $ibr_part => $ibr_value ) {
 		foreach ( $ibr_groups[ $ibr_part ] ?? array() as $ibr_row ) {
 			$ibr_row['Handle']        = $ibr_target;
+			// Optionen um eins nach hinten schieben (SCHLEPPI hat schon drei: Beschläge, Länge, Taklung).
+			$ibr_row['Option4 Name']  = $ibr_row['Option3 Name'];
+			$ibr_row['Option4 Value'] = $ibr_row['Option3 Value'];
 			$ibr_row['Option3 Name']  = $ibr_row['Option2 Name'];
 			$ibr_row['Option3 Value'] = $ibr_row['Option2 Value'];
 			$ibr_row['Option2 Name']  = $ibr_row['Option1 Name'];
@@ -412,8 +431,8 @@ foreach ( $ibr_groups as $ibr_handle => $ibr_rows ) {
 	}
 
 	$ibr_options = array();
-	foreach ( array( 1, 2, 3 ) as $ibr_i ) {
-		$ibr_name = $ibr_main[ "Option{$ibr_i} Name" ];
+	foreach ( array( 1, 2, 3, 4 ) as $ibr_i ) {
+		$ibr_name = $ibr_main[ "Option{$ibr_i} Name" ] ?? '';
 		if ( '' !== $ibr_name && 'Title' !== $ibr_name ) {
 			$ibr_options[ $ibr_i ] = ibr_import_option_name( $ibr_name );
 		}
@@ -579,12 +598,22 @@ if ( post_type_exists( 'ibr_farbe' ) && ! term_exists( 'paracord-beispiel', 'ibr
 		update_post_meta( $ibr_id, '_ibr_fw_slot_attr', 'Anzahl Farben' );
 	}
 
-	// LOTTE: Farben und Aufpreis hängen von der Stärke ab.
-	$ibr_id = ibr_import_product_id( 'hundeleine-lotte' );
-	if ( $ibr_id ) {
+	// Leinen mit Stärke-Auswahl: Farben und Längen-Aufpreis hängen von der Stärke ab.
+	// Längen aus den Produktangaben im Shop; Zwischenschritte und Höchstlänge sind Annahmen.
+	$ibr_leashes = array(
+		'hundeleine-lotte'     => array( 'standard' => 200, 'steps' => '225, 250' ),
+		'hundeleine-bella'     => array( 'standard' => 150, 'steps' => '175, 200' ),
+		'hundeleine-retriever' => array( 'standard' => 230, 'steps' => '255, 280' ),
+		'hundeleine-schleppi'  => array(), // Länge (5, 8, 10 m) ist schon eine eigene Auswahl.
+	);
+	foreach ( $ibr_leashes as $ibr_handle => $ibr_len ) {
+		$ibr_id = ibr_import_product_id( $ibr_handle );
+		if ( ! $ibr_id ) {
+			continue;
+		}
 		update_post_meta( $ibr_id, '_ibr_fw_slots', 2 );
 		update_post_meta( $ibr_id, '_ibr_fw_labels', 'Seilfarbe, Wicklung' );
-		foreach ( array( '10 mm' => array( 'seil-10-mm-beispiel', '3.00' ), '8 mm' => array( 'seil-8-mm-beispiel', '2.75' ) ) as $ibr_staerke => list( $ibr_slug, $ibr_rate ) ) {
+		foreach ( array( '8 mm' => array( 'seil-8-mm-beispiel', '2.75' ), '10 mm' => array( 'seil-10-mm-beispiel', '3.00' ) ) as $ibr_staerke => list( $ibr_slug, $ibr_rate ) ) {
 			foreach ( ibr_import_variations_with( $ibr_id, 'Stärke', $ibr_staerke ) as $ibr_var ) {
 				update_post_meta( $ibr_var, '_ibr_fw_palette', $ibr_palette( $ibr_slug ) );
 				update_post_meta( $ibr_var, '_ibr_len_surcharge', $ibr_rate );
@@ -592,17 +621,20 @@ if ( post_type_exists( 'ibr_farbe' ) && ! term_exists( 'paracord-beispiel', 'ibr
 		}
 		ibr_fw_refresh_variation_flag( $ibr_id );
 
-		// Längenwahl: Standard 2,00 m, 2,25 m, 2,50 m oder Wunschlänge ab 2,00 m; Aufpreis je 25 cm (10 mm 3,00 €, 8 mm 2,75 €).
-		update_post_meta( $ibr_id, '_ibr_len_standard', 200 );
-		update_post_meta( $ibr_id, '_ibr_len_steps', '225, 250' );
-		update_post_meta( $ibr_id, '_ibr_len_custom', 'yes' );
-		update_post_meta( $ibr_id, '_ibr_len_min', 200 );
-		update_post_meta( $ibr_id, '_ibr_len_max', 500 );
-		update_post_meta( $ibr_id, '_ibr_len_surcharge', '3.00' );
-		update_post_meta( $ibr_id, '_ibr_len_step_cm', 25 );
-
 		// Kurze Texte auf den Stärke-Karten (Platzhalter, im Produkt unter „Auswahl-Texte“ änderbar).
 		update_post_meta( $ibr_id, '_ibr_opt_desc', "8 mm: leicht & fein, für kleine Hunde\n10 mm: kräftig & griffig, für große Hunde" );
+
+		// Längenwahl: Standardlänge, zwei längere Stufen oder Wunschlänge ab Standard;
+		// Aufpreis je angefangene 25 cm (8 mm 2,75 €, 10 mm 3,00 €).
+		if ( $ibr_len ) {
+			update_post_meta( $ibr_id, '_ibr_len_standard', $ibr_len['standard'] );
+			update_post_meta( $ibr_id, '_ibr_len_steps', $ibr_len['steps'] );
+			update_post_meta( $ibr_id, '_ibr_len_custom', 'yes' );
+			update_post_meta( $ibr_id, '_ibr_len_min', $ibr_len['standard'] );
+			update_post_meta( $ibr_id, '_ibr_len_max', 500 );
+			update_post_meta( $ibr_id, '_ibr_len_surcharge', '3.00' );
+			update_post_meta( $ibr_id, '_ibr_len_step_cm', 25 );
+		}
 	}
 }
 
