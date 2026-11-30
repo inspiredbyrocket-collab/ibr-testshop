@@ -157,6 +157,10 @@ update_option( 'woocommerce_specific_allowed_countries', array( 'DE' ) );
 update_option( 'woocommerce_ship_to_countries', '' );
 update_option( 'woocommerce_ship_to_destination', 'billing' );
 update_option( 'woocommerce_enable_shipping_calc', 'yes' );
+// Versandklasse „Nur Paket“ für Artikel, die nicht ins Kleinpaket passen (Größe, Glas).
+$ibr_class = get_term_by( 'slug', 'nur-paket', 'product_shipping_class' );
+$ibr_class_id = $ibr_class ? (int) $ibr_class->term_id : (int) ( wp_insert_term( 'Nur Paket', 'product_shipping_class', array( 'slug' => 'nur-paket', 'description' => 'Passt nicht ins DHL Kleinpaket (über 35 × 25 × 8 cm oder zerbrechlich).' ) )['term_id'] ?? 0 );
+
 $ibr_zone_id = 0;
 foreach ( WC_Shipping_Zones::get_zones() as $ibr_z ) {
 	if ( 'Deutschland' === $ibr_z['zone_name'] ) {
@@ -168,8 +172,19 @@ if ( ! $ibr_zone_id ) {
 	$ibr_zone->set_zone_name( 'Deutschland' );
 	$ibr_zone->add_location( 'DE', 'country' );
 	$ibr_zone->save();
-	$ibr_zone->add_shipping_method( 'ibr_gewicht' );
-	ibr_import_log( 'Versandzone Deutschland mit „DHL nach Gewicht“ angelegt (Platzhalter-Preise).' );
+	// Zuerst das günstigere Kleinpaket (bis 1 kg), dann das Paket. Preise sind Platzhalter.
+	$ibr_methods = array(
+		array( 'title' => 'DHL Kleinpaket', 'tiers' => '1: 3,99', 'exclude' => 'nur-paket' ),
+		array( 'title' => 'DHL Paket', 'tiers' => "2: 5,49\n5: 6,99\n10: 9,49\n31,5: 16,49", 'exclude' => '' ),
+	);
+	foreach ( $ibr_methods as $ibr_m ) {
+		$ibr_instance = $ibr_zone->add_shipping_method( 'ibr_gewicht' );
+		update_option(
+			'woocommerce_ibr_gewicht_' . $ibr_instance . '_settings',
+			array( 'title' => $ibr_m['title'], 'tiers' => $ibr_m['tiers'], 'exclude' => $ibr_m['exclude'], 'free_from' => '' )
+		);
+	}
+	ibr_import_log( 'Versandzone Deutschland: DHL Kleinpaket (bis 1 kg) und DHL Paket angelegt (Platzhalter-Preise).' );
 }
 
 /* ---------- Kategorien ---------- */
@@ -476,6 +491,10 @@ foreach ( $ibr_groups as $ibr_handle => $ibr_rows ) {
 		$ibr_product->set_short_description( esc_html( trim( $ibr_main['SEO Description'] ) ) );
 	}
 	$ibr_product->set_category_ids( array( ibr_import_category_for( $ibr_main['Type'], $ibr_main['Title'], $ibr_cats ) ) );
+	// Passt nicht ins Kleinpaket: Decken, Tassen, Poster und das Snackglas (Vorschlag, im Produkt änderbar).
+	if ( $ibr_class_id && ( in_array( $ibr_main['Type'], array( 'Hundedecken', 'Tasse', 'Poster' ), true ) || 'hundeleckerlis-aufbewahrung' === $ibr_handle ) ) {
+		$ibr_product->set_shipping_class_id( $ibr_class_id );
+	}
 	$ibr_fav = array_search( $ibr_handle, $ibr_favorites, true );
 	$ibr_product->set_menu_order( false === $ibr_fav ? 100 + $ibr_count : $ibr_fav + 1 );
 
