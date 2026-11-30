@@ -151,6 +151,27 @@ update_option(
 
 restore_previous_locale();
 
+// Versand: nur innerhalb Deutschlands, DHL nach Gewicht (Preise sind Platzhalter).
+update_option( 'woocommerce_allowed_countries', 'specific' );
+update_option( 'woocommerce_specific_allowed_countries', array( 'DE' ) );
+update_option( 'woocommerce_ship_to_countries', '' );
+update_option( 'woocommerce_ship_to_destination', 'billing' );
+update_option( 'woocommerce_enable_shipping_calc', 'yes' );
+$ibr_zone_id = 0;
+foreach ( WC_Shipping_Zones::get_zones() as $ibr_z ) {
+	if ( 'Deutschland' === $ibr_z['zone_name'] ) {
+		$ibr_zone_id = (int) $ibr_z['id'];
+	}
+}
+if ( ! $ibr_zone_id ) {
+	$ibr_zone = new WC_Shipping_Zone();
+	$ibr_zone->set_zone_name( 'Deutschland' );
+	$ibr_zone->add_location( 'DE', 'country' );
+	$ibr_zone->save();
+	$ibr_zone->add_shipping_method( 'ibr_gewicht' );
+	ibr_import_log( 'Versandzone Deutschland mit „DHL nach Gewicht“ angelegt (Platzhalter-Preise).' );
+}
+
 /* ---------- Kategorien ---------- */
 
 /**
