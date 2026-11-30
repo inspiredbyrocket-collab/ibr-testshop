@@ -55,6 +55,89 @@ update_option( 'woocommerce_manage_stock', 'yes' );
 update_option( 'woocommerce_weight_unit', 'kg' );
 update_option( 'woocommerce_coming_soon', 'no' );
 
+/* ---------- Deutsche Texte und Seiten ----------
+ * WooCommerce und Germanized legen Seiten und Texte beim Aktivieren an – oft bevor die
+ * deutsche Sprache aktiv ist. Hier werden sie auf Deutsch gebracht.
+ */
+
+switch_to_locale( 'de_DE' );
+
+// Germanized-Texte: gespeicherte englische Standardtexte über die Plugin-Übersetzung ersetzen.
+$ibr_gzd_fixed = 0;
+global $wpdb;
+foreach ( $wpdb->get_col( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'woocommerce\\_gzd\\_%'" ) as $ibr_opt ) {
+	$ibr_val = get_option( $ibr_opt );
+	if ( ! is_string( $ibr_val ) || '' === trim( $ibr_val ) || strlen( $ibr_val ) > 600 ) {
+		continue;
+	}
+	// phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText, WordPress.WP.I18n.NonSingularStringLiteralDomain
+	$ibr_de = translate( $ibr_val, 'woocommerce-germanized' );
+	if ( $ibr_de !== $ibr_val ) {
+		update_option( $ibr_opt, $ibr_de );
+		++$ibr_gzd_fixed;
+	}
+}
+
+// Diese Texte sicher auf Deutsch setzen, falls keine Übersetzung geladen war.
+$ibr_gzd_texts = array(
+	'woocommerce_gzd_order_submit_btn_text' => 'Zahlungspflichtig bestellen',
+	'woocommerce_gzd_checkout_legal_text'   => 'Mit deiner Bestellung erklärst du dich mit unseren {term_link}AGB{/term_link} einverstanden und hast die {revocation_link}Widerrufsbelehrung{/revocation_link} zur Kenntnis genommen.',
+	'woocommerce_gzd_shipping_costs_text'   => 'zzgl. {link}Versandkosten{/link}',
+	'woocommerce_gzd_free_shipping_text'    => 'versandkostenfrei',
+);
+foreach ( $ibr_gzd_texts as $ibr_opt => $ibr_text ) {
+	$ibr_val = get_option( $ibr_opt, null );
+	if ( null === $ibr_val || preg_match( '/\b(the|our|your|Buy|Shipping|plus|With)\b/', (string) $ibr_val ) ) {
+		update_option( $ibr_opt, $ibr_text );
+		++$ibr_gzd_fixed;
+	}
+}
+
+// Was noch englisch aussieht, im Protokoll zeigen.
+foreach ( $wpdb->get_col( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'woocommerce\\_gzd\\_%'" ) as $ibr_opt ) {
+	$ibr_val = get_option( $ibr_opt );
+	if ( is_string( $ibr_val ) && preg_match( '/\b(the|your|our|Shipping|Buy now|Terms|Policy|plus)\b/i', $ibr_val ) && ! preg_match( '/[äöüß]|\b(und|der|die|das|zzgl|inkl)\b/iu', $ibr_val ) ) {
+		ibr_import_log( "Hinweis: noch englisch: $ibr_opt = " . substr( $ibr_val, 0, 80 ) );
+	}
+}
+ibr_import_log( "Germanized-Texte auf Deutsch: $ibr_gzd_fixed" );
+
+// Seiten deutsch benennen (Adresse inklusive).
+$ibr_pages = array(
+	'woocommerce_cart_page_id'      => array( 'Warenkorb', 'warenkorb' ),
+	'woocommerce_checkout_page_id'  => array( 'Kasse', 'kasse' ),
+	'woocommerce_myaccount_page_id' => array( 'Mein Konto', 'mein-konto' ),
+	'woocommerce_shop_page_id'      => array( 'Shop', 'shop' ),
+	'woocommerce_terms_page_id'     => array( 'AGB', 'agb' ),
+	'woocommerce_revocation_page_id' => array( 'Widerrufsbelehrung', 'widerruf' ),
+	'woocommerce_imprint_page_id'   => array( 'Impressum', 'impressum' ),
+	'woocommerce_data_security_page_id' => array( 'Datenschutz', 'datenschutz' ),
+	'woocommerce_payment_methods_page_id' => array( 'Zahlungsarten', 'zahlungsarten' ),
+	'woocommerce_shipping_costs_page_id'  => array( 'Versand & Zahlung', 'versand' ),
+);
+foreach ( $ibr_pages as $ibr_opt => list( $ibr_title, $ibr_slug ) ) {
+	$ibr_pid = (int) get_option( $ibr_opt );
+	if ( $ibr_pid && get_post( $ibr_pid ) && get_the_title( $ibr_pid ) !== $ibr_title ) {
+		wp_update_post( array( 'ID' => $ibr_pid, 'post_title' => $ibr_title, 'post_name' => $ibr_slug ) );
+	}
+}
+
+// Test-Zahlungsart, damit die Kasse durchgespielt werden kann (keine echten Zahlungen).
+update_option(
+	'woocommerce_bacs_settings',
+	array_merge(
+		(array) get_option( 'woocommerce_bacs_settings', array() ),
+		array(
+			'enabled'      => 'yes',
+			'title'        => 'Überweisung (Vorkasse)',
+			'description'  => 'Testshop: Es wird nichts abgebucht. Die Bankdaten folgen in der Bestellbestätigung.',
+			'instructions' => 'Bitte überweise den Betrag innerhalb von 7 Tagen.',
+		)
+	)
+);
+
+restore_previous_locale();
+
 /* ---------- Kategorien ---------- */
 
 /**
