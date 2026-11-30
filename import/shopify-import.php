@@ -62,16 +62,26 @@ update_option( 'woocommerce_coming_soon', 'no' );
 
 switch_to_locale( 'de_DE' );
 
+/**
+ * Germanized-Einstellung übersetzen, auch verschachtelt (z. B. Texte der Checkboxen in der Kasse).
+ */
+function ibr_import_translate_gzd( $value ) {
+	if ( is_array( $value ) ) {
+		return array_map( 'ibr_import_translate_gzd', $value );
+	}
+	if ( ! is_string( $value ) || '' === trim( $value ) || strlen( $value ) > 600 ) {
+		return $value;
+	}
+	// phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText, WordPress.WP.I18n.NonSingularStringLiteralDomain
+	return translate( $value, 'woocommerce-germanized' );
+}
+
 // Germanized-Texte: gespeicherte englische Standardtexte über die Plugin-Übersetzung ersetzen.
 $ibr_gzd_fixed = 0;
 global $wpdb;
 foreach ( $wpdb->get_col( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'woocommerce\\_gzd\\_%'" ) as $ibr_opt ) {
 	$ibr_val = get_option( $ibr_opt );
-	if ( ! is_string( $ibr_val ) || '' === trim( $ibr_val ) || strlen( $ibr_val ) > 600 ) {
-		continue;
-	}
-	// phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText, WordPress.WP.I18n.NonSingularStringLiteralDomain
-	$ibr_de = translate( $ibr_val, 'woocommerce-germanized' );
+	$ibr_de  = ibr_import_translate_gzd( $ibr_val );
 	if ( $ibr_de !== $ibr_val ) {
 		update_option( $ibr_opt, $ibr_de );
 		++$ibr_gzd_fixed;
@@ -96,8 +106,9 @@ foreach ( $ibr_gzd_texts as $ibr_opt => $ibr_text ) {
 // Was noch englisch aussieht, im Protokoll zeigen.
 foreach ( $wpdb->get_col( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'woocommerce\\_gzd\\_%'" ) as $ibr_opt ) {
 	$ibr_val = get_option( $ibr_opt );
-	if ( is_string( $ibr_val ) && preg_match( '/\b(the|your|our|Shipping|Buy now|Terms|Policy|plus)\b/i', $ibr_val ) && ! preg_match( '/[äöüß]|\b(und|der|die|das|zzgl|inkl)\b/iu', $ibr_val ) ) {
-		ibr_import_log( "Hinweis: noch englisch: $ibr_opt = " . substr( $ibr_val, 0, 80 ) );
+	$ibr_flat = is_array( $ibr_val ) ? wp_json_encode( $ibr_val, JSON_UNESCAPED_UNICODE ) : (string) $ibr_val;
+	if ( preg_match( '/\b(the|your|our|Shipping Costs|Buy now|With your order)\b/i', $ibr_flat ) ) {
+		ibr_import_log( "Hinweis: noch englisch: $ibr_opt = " . substr( $ibr_flat, 0, 160 ) );
 	}
 }
 ibr_import_log( "Germanized-Texte auf Deutsch: $ibr_gzd_fixed" );
