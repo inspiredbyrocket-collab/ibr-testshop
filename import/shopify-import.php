@@ -95,6 +95,8 @@ $ibr_gzd_texts = array(
 	'woocommerce_gzd_shipping_costs_text'   => 'zzgl. {link}Versandkosten{/link}',
 	'woocommerce_gzd_free_shipping_text'    => 'versandkostenfrei',
 );
+// Bestellknopf immer eindeutig benennen (Button-Lösung, § 312j BGB).
+update_option( 'woocommerce_gzd_order_submit_btn_text', 'Zahlungspflichtig bestellen' );
 foreach ( $ibr_gzd_texts as $ibr_opt => $ibr_text ) {
 	$ibr_val = get_option( $ibr_opt, null );
 	if ( null === $ibr_val || preg_match( '/\b(the|our|your|Buy|Shipping|plus|With)\b/', (string) $ibr_val ) ) {
