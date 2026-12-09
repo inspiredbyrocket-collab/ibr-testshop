@@ -135,6 +135,24 @@ foreach ( $ibr_pages as $ibr_opt => list( $ibr_title, $ibr_slug ) ) {
 	}
 }
 
+// FAQ-Seite aus der Vorlage ibr-theme/faq (Text: docs/inhalte/faq.md, scripts/build-faq.py).
+$ibr_faq_pattern = WP_Block_Patterns_Registry::get_instance()->get_registered( 'ibr-theme/faq' );
+if ( $ibr_faq_pattern ) {
+	$ibr_faq      = get_page_by_path( 'faq' );
+	$ibr_faq_post = array(
+		'post_type'    => 'page',
+		'post_status'  => 'publish',
+		'post_title'   => 'Häufige Fragen',
+		'post_name'    => 'faq',
+		'post_content' => $ibr_faq_pattern['content'],
+	);
+	if ( $ibr_faq ) {
+		$ibr_faq_post['ID'] = $ibr_faq->ID;
+	}
+	wp_insert_post( wp_slash( $ibr_faq_post ) );
+	ibr_import_log( 'FAQ-Seite angelegt bzw. aktualisiert.' );
+}
+
 // Test-Zahlungsart, damit die Kasse durchgespielt werden kann (keine echten Zahlungen).
 update_option(
 	'woocommerce_bacs_settings',
