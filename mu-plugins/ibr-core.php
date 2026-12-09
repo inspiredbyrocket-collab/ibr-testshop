@@ -133,3 +133,128 @@ add_filter(
 	10,
 	5
 );
+
+/* ---------------------------------------------------------------------------
+ * Kontaktformular [ibr_kontaktformular]
+ * Jede Nachricht wird als „Nachricht“ im Shop gespeichert (Verwaltung → Nachrichten)
+ * und per E-Mail an die Shop-Adresse geschickt (Einstellung ibr_contact_email).
+ * Schutz vor Spam: Sicherheits-Token, verstecktes Feld und Mindest-Ausfüllzeit.
+ * ------------------------------------------------------------------------- */
+
+add_action(
+	'init',
+	static function (): void {
+		register_post_type(
+			'ibr_nachricht',
+			array(
+				'labels'          => array(
+					'name'          => 'Nachrichten',
+					'singular_name' => 'Nachricht',
+					'menu_name'     => 'Nachrichten',
+				),
+				'public'          => false,
+				'show_ui'         => true,
+				'menu_icon'       => 'dashicons-email-alt',
+				'menu_position'   => 58,
+				'supports'        => array( 'title', 'editor' ),
+				'capability_type' => 'page',
+				'capabilities'    => array( 'create_posts' => 'do_not_allow' ),
+				'map_meta_cap'    => true,
+			)
+		);
+	}
+);
+
+/**
+ * Formular absenden: prüfen, speichern, E-Mail senden, zurück zur Seite.
+ */
+add_action(
+	'template_redirect',
+	static function (): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce wird unten geprüft.
+		if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! isset( $_POST['ibr_kontakt'] ) ) {
+			return;
+		}
+		$back = wp_get_referer() ? wp_get_referer() : home_url( '/kontakt/' );
+		$back = remove_query_arg( array( 'gesendet', 'fehler' ), $back );
+
+		$name    = sanitize_text_field( wp_unslash( $_POST['ibr_name'] ?? '' ) );
+		$email   = sanitize_email( wp_unslash( $_POST['ibr_email'] ?? '' ) );
+		$message = sanitize_textarea_field( wp_unslash( $_POST['ibr_nachricht'] ?? '' ) );
+		$started = (int) ( $_POST['ibr_start'] ?? 0 );
+		$trap    = (string) ( $_POST['ibr_website'] ?? '' );
+		// phpcs:enable
+
+		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_ibr_kontakt_nonce'] ?? '' ) ), 'ibr_kontakt' ) ) {
+			wp_safe_redirect( add_query_arg( 'fehler', 'sitzung', $back ) . '#kontakt' );
+			exit;
+		}
+		// Spam: verstecktes Feld ausgefüllt oder in unter 3 Sekunden abgeschickt → still ignorieren.
+		if ( '' !== $trap || ( $started && time() - $started < 3 ) ) {
+			wp_safe_redirect( add_query_arg( 'gesendet', '1', $back ) . '#kontakt' );
+			exit;
+		}
+		if ( '' === $name || ! is_email( $email ) || mb_strlen( $message ) < 5 ) {
+			wp_safe_redirect( add_query_arg( 'fehler', 'angaben', $back ) . '#kontakt' );
+			exit;
+		}
+
+		wp_insert_post(
+			array(
+				'post_type'    => 'ibr_nachricht',
+				'post_status'  => 'private',
+				'post_title'   => sprintf( '%s <%s>', $name, $email ),
+				'post_content' => $message,
+			)
+		);
+
+		$to = get_option( 'ibr_contact_email', get_option( 'admin_email' ) );
+		wp_mail(
+			$to,
+			'Kontaktanfrage von ' . $name,
+			$message . "\n\n— " . $name . ' <' . $email . '>',
+			array( 'Reply-To: ' . $name . ' <' . $email . '>' )
+		);
+
+		wp_safe_redirect( add_query_arg( 'gesendet', '1', $back ) . '#kontakt' );
+		exit;
+	}
+);
+
+add_shortcode(
+	'ibr_kontaktformular',
+	static function (): string {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- nur Anzeige nach Weiterleitung.
+		$sent  = isset( $_GET['gesendet'] );
+		$error = sanitize_key( wp_unslash( $_GET['fehler'] ?? '' ) );
+		// phpcs:enable
+		$notice = '';
+		if ( $sent ) {
+			$notice = '<p class="ibr-contact__notice is-success" role="status">Danke für deine Nachricht! Wir melden uns so schnell wie möglich bei dir.</p>';
+		} elseif ( 'angaben' === $error ) {
+			$notice = '<p class="ibr-contact__notice is-error" role="alert">Bitte gib deinen Namen, eine gültige E-Mail-Adresse und deine Nachricht an.</p>';
+		} elseif ( $error ) {
+			$notice = '<p class="ibr-contact__notice is-error" role="alert">Das hat leider nicht geklappt. Bitte lade die Seite neu und versuche es noch einmal.</p>';
+		}
+
+		ob_start();
+		?>
+		<form class="ibr-contact__form" id="kontakt" method="post" action="">
+			<?php echo $notice; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fester Text oben. ?>
+			<label for="ibr_name" class="screen-reader-text">Name</label>
+			<input type="text" id="ibr_name" name="ibr_name" placeholder="Name" autocomplete="name" required>
+			<label for="ibr_email" class="screen-reader-text">E-Mail</label>
+			<input type="email" id="ibr_email" name="ibr_email" placeholder="E-Mail" autocomplete="email" required>
+			<label for="ibr_nachricht" class="screen-reader-text">Nachricht</label>
+			<textarea id="ibr_nachricht" name="ibr_nachricht" rows="7" placeholder="Nachricht" required minlength="5"></textarea>
+			<div class="ibr-contact__trap" aria-hidden="true"><label for="ibr_website">Website</label><input type="text" id="ibr_website" name="ibr_website" tabindex="-1" autocomplete="off"></div>
+			<input type="hidden" name="ibr_start" value="<?php echo esc_attr( (string) time() ); ?>">
+			<input type="hidden" name="ibr_kontakt" value="1">
+			<?php wp_nonce_field( 'ibr_kontakt', '_ibr_kontakt_nonce' ); ?>
+			<p class="ibr-contact__privacy">Mit dem Absenden verwenden wir deine Angaben, um deine Anfrage zu beantworten. Mehr dazu in der <a href="<?php echo esc_url( home_url( '/datenschutz/' ) ); ?>">Datenschutzerklärung</a>.</p>
+			<button type="submit" class="wp-element-button ibr-contact__submit">Nachricht senden</button>
+		</form>
+		<?php
+		return (string) ob_get_clean();
+	}
+);

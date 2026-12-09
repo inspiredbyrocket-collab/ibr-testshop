@@ -135,22 +135,26 @@ foreach ( $ibr_pages as $ibr_opt => list( $ibr_title, $ibr_slug ) ) {
 	}
 }
 
-// FAQ-Seite aus der Vorlage ibr-theme/faq (Text: docs/inhalte/faq.md, scripts/build-faq.py).
-$ibr_faq_pattern = WP_Block_Patterns_Registry::get_instance()->get_registered( 'ibr-theme/faq' );
-if ( $ibr_faq_pattern ) {
-	$ibr_faq      = get_page_by_path( 'faq' );
-	$ibr_faq_post = array(
+// Seiten aus Vorlagen des Themes: FAQ (Text: docs/inhalte/faq.md) und Kontakt.
+update_option( 'ibr_contact_email', 'info@inspiredbyrocket.de' );
+foreach ( array( 'faq' => array( 'Häufige Fragen', 'ibr-theme/faq' ), 'kontakt' => array( 'Kontakt', 'ibr-theme/kontakt' ) ) as $ibr_slug => list( $ibr_title, $ibr_pattern_name ) ) {
+	$ibr_pattern = WP_Block_Patterns_Registry::get_instance()->get_registered( $ibr_pattern_name );
+	if ( ! $ibr_pattern ) {
+		continue;
+	}
+	$ibr_page      = get_page_by_path( $ibr_slug );
+	$ibr_page_post = array(
 		'post_type'    => 'page',
 		'post_status'  => 'publish',
-		'post_title'   => 'Häufige Fragen',
-		'post_name'    => 'faq',
-		'post_content' => $ibr_faq_pattern['content'],
+		'post_title'   => $ibr_title,
+		'post_name'    => $ibr_slug,
+		'post_content' => $ibr_pattern['content'],
 	);
-	if ( $ibr_faq ) {
-		$ibr_faq_post['ID'] = $ibr_faq->ID;
+	if ( $ibr_page ) {
+		$ibr_page_post['ID'] = $ibr_page->ID;
 	}
-	wp_insert_post( wp_slash( $ibr_faq_post ) );
-	ibr_import_log( 'FAQ-Seite angelegt bzw. aktualisiert.' );
+	wp_insert_post( wp_slash( $ibr_page_post ) );
+	ibr_import_log( "Seite „{$ibr_title}“ angelegt bzw. aktualisiert." );
 }
 
 // Test-Zahlungsart, damit die Kasse durchgespielt werden kann (keine echten Zahlungen).
@@ -697,8 +701,8 @@ if ( post_type_exists( 'ibr_farbe' ) && ! term_exists( 'paracord-beispiel', 'ibr
 		// SCHLEPPI: Wicklung gibt es nur mit Taklung.
 		update_post_meta( $ibr_id, '_ibr_fw_slot_if', 'hundeleine-schleppi' === $ibr_handle ? '2: Taklung (statt Knoten am Ende) = Ja' : '' );
 
-		// Kurze Texte auf den Stärke-Karten (Platzhalter, im Produkt unter „Auswahl-Texte“ änderbar).
-		update_post_meta( $ibr_id, '_ibr_opt_desc', "8 mm: leicht & fein, für kleine Hunde\n10 mm: kräftig & griffig, für große Hunde" );
+		// Kurze Texte auf den Stärke-Karten, aus den FAQ (im Produkt unter „Auswahl-Texte“ änderbar).
+		update_post_meta( $ibr_id, '_ibr_opt_desc', "8 mm: schmaler & filigraner\n10 mm: kräftiger, liegt voller in der Hand" );
 
 		// Längenwahl: Standardlänge, zwei längere Stufen oder Wunschlänge ab Standard;
 		// Aufpreis je angefangene 25 cm (8 mm 2,75 €, 10 mm 3,00 €).
