@@ -194,10 +194,11 @@ if ( ! $ibr_zone_id ) {
 	$ibr_zone->set_zone_name( 'Deutschland' );
 	$ibr_zone->add_location( 'DE', 'country' );
 	$ibr_zone->save();
-	// Zuerst das günstigere Kleinpaket (bis 1 kg), dann das Paket. Preise sind Platzhalter.
+	// Zuerst das günstigere Kleinpaket (bis 1 kg), dann das Paket.
 	$ibr_methods = array(
-		array( 'title' => 'DHL Kleinpaket', 'tiers' => '1: 3,99', 'exclude' => 'nur-paket' ),
-		array( 'title' => 'DHL Paket', 'tiers' => "2: 5,49\n5: 6,99\n10: 9,49\n31,5: 16,49", 'exclude' => '' ),
+		array( 'title' => 'DHL Kleinpaket', 'tiers' => '1: 4,19', 'exclude' => 'nur-paket' ),
+		// Preise wie im bisherigen Shop (Stand Dezember 2026).
+		array( 'title' => 'DHL Paket', 'tiers' => "2: 6,79\n5: 8,35\n10: 10,49\n20: 18,99", 'exclude' => '' ),
 	);
 	foreach ( $ibr_methods as $ibr_m ) {
 		$ibr_instance = $ibr_zone->add_shipping_method( 'ibr_gewicht' );
